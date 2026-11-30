@@ -33,7 +33,7 @@
     "version": "3.13.18",
     "distribution": "uv-managed CPython / python-build-standalone",
     "architecture": "x86_64-pc-windows-msvc",
-    "source": "https://github.com/astral-sh/uv/blob/6b2d39dcc390293d51c9c0d2bbcd650f4bcbfdce/crates/uv-python-managed/download-metadata.json"
+    "source": "https://github.com/astral-sh/uv/blob/e3e7c1eacb980339352a5ad69affcd3b6c206c92/crates/uv-python-managed/download-metadata.json"
   },
   "onnxruntimeDirectml": {
     "version": "1.24.4",
@@ -46,8 +46,8 @@
     "asset": "node-v24.22.1-win-x64.zip"
   },
   "uv": {
-    "version": "0.13.9",
-    "source": "https://github.com/astral-sh/uv/releases/tag/0.13.9",
+    "version": "0.13.10",
+    "source": "https://github.com/astral-sh/uv/releases/tag/0.13.10",
     "asset": "uv-x86_64-pc-windows-msvc.zip"
   },
   "ffmpeg": {
@@ -59,10 +59,10 @@
     "sha256": "113adeb702683c38be40a65d859f8ef7ffb07bae9df16dfb6c3df5ac3d95ef3c"
   },
   "winsw": {
-    "version": "2.14.0",
+    "version": "2.14.2",
     "repository": "https://github.com/winsw/winsw",
     "asset": "WinSW-x64.exe",
-    "source": "https://github.com/winsw/winsw/releases/tag/v2.14.0"
+    "source": "https://github.com/winsw/winsw/releases/tag/v2.14.2"
   },
   "pnpm": {
     "version": "12.15.0",
