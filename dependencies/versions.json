@@ -33,7 +33,7 @@
     "version": "3.13.18",
     "distribution": "uv-managed CPython / python-build-standalone",
     "architecture": "x86_64-pc-windows-msvc",
-    "source": "https://github.com/astral-sh/uv/blob/e3e7c1eacb980339352a5ad69affcd3b6c206c92/crates/uv-python-managed/download-metadata.json"
+    "source": "https://github.com/astral-sh/uv/blob/093e301bd35d6fa65f4d3498389c8b13478cdd72/crates/uv-python-managed/download-metadata.json"
   },
   "onnxruntimeDirectml": {
     "version": "1.24.4",
@@ -46,8 +46,8 @@
     "asset": "node-v24.22.1-win-x64.zip"
   },
   "uv": {
-    "version": "0.13.10",
-    "source": "https://github.com/astral-sh/uv/releases/tag/0.13.10",
+    "version": "0.13.12",
+    "source": "https://github.com/astral-sh/uv/releases/tag/0.13.12",
     "asset": "uv-x86_64-pc-windows-msvc.zip"
   },
   "ffmpeg": {
