@@ -455,11 +455,21 @@ jobs:
           Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
           $password = Get-Content -Raw -LiteralPath (Join-Path $env:RUNNER_TEMP 'immich-postgres-password.txt')
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$PSHOME"
+          function Install-ReleasedBaseline([hashtable]$InstallParameters) {
+            $originalPath = $env:PATH
+            # The released installer extracts Node here before npm runs its lifecycle scripts.
+            $nodeRoot = Join-Path $InstallParameters.InstallRoot "releases/$($baseline.Version)/runtime/node"
+            try {
+              $env:PATH = "$nodeRoot;$originalPath"
+              & "$baselineRoot/installer/Install.ps1" -PackageRoot $baselineRoot @InstallParameters
+            } finally { $env:PATH = $originalPath }
+          }
           $scopeTimer = [Diagnostics.Stopwatch]::StartNew()
           Write-Host "Qualifying AllUsers: released $($baseline.Version) install, actual upgrade to $version, smoke and ML lifecycle"
-          & "$baselineRoot/installer/Install.ps1" -PackageRoot $baselineRoot -Scope AllUsers `
-            -InstallRoot $installRoot -DataRoot $dataRoot -MediaRoot $mediaRoot `
-            -DatabasePassword $password -DatabaseName 'immich_ci_allusers' -PostgresRoot 'C:\Program Files\PostgreSQL\18'
+          Install-ReleasedBaseline @{
+            Scope = 'AllUsers'; InstallRoot = $installRoot; DataRoot = $dataRoot; MediaRoot = $mediaRoot
+            DatabasePassword = $password; DatabaseName = 'immich_ci_allusers'; PostgresRoot = 'C:\Program Files\PostgreSQL\18'
+          }
           $fixtures = @(Get-ChildItem (Join-Path $env:GITHUB_WORKSPACE '.cache/media-fixtures') -File -Recurse | Select-Object -ExpandProperty FullName)
           ./tests/actions/Test-RevisionUpgrade.ps1 -PackageRoot $packageRoot -BaselinePackageRoot $baselineRoot -InstallRoot $installRoot -DataRoot $dataRoot -Scope AllUsers -SharpFixture $fixtures -TestMachineLearningLifecycle
           # Reuse this already migrated, stopped disposable CI installation.
@@ -508,8 +518,10 @@ jobs:
             Write-Host "Qualifying CurrentUser: released $($baseline.Version) install, actual upgrade to $version, smoke and ML lifecycle"
             New-Item -ItemType Directory -Path $userRoot -Force | Out-Null
             New-Item -ItemType Junction -Path "$userRoot/cache" -Target "$installRoot/cache" | Out-Null
-            & "$baselineRoot/installer/Install.ps1" -PackageRoot $baselineRoot -Scope CurrentUser `
-              -InstallRoot $userRoot -DataRoot $userData -EnvFile "$dataRoot/immich.env" -DatabaseName 'immich_ci_currentuser'
+            Install-ReleasedBaseline @{
+              Scope = 'CurrentUser'; InstallRoot = $userRoot; DataRoot = $userData
+              EnvFile = "$dataRoot/immich.env"; DatabaseName = 'immich_ci_currentuser'
+            }
             ./tests/actions/Test-RevisionUpgrade.ps1 -PackageRoot $packageRoot -BaselinePackageRoot $baselineRoot -InstallRoot $userRoot -DataRoot $userData -Scope CurrentUser -SharpFixture $fixtures -TestMachineLearningLifecycle
             Write-Host ('CurrentUser qualification passed in {0:n1}s' -f $scopeTimer.Elapsed.TotalSeconds)
           } finally {

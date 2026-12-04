@@ -112,22 +112,13 @@ foreach ($required in @($node,$npm)) {
 $pnpmVersion = [string]$manifest.dependencies.pnpm.version
 $pnpmRoot = Join-Path $InstallRoot "tools\pnpm\$pnpmVersion"
 $pnpmCli = Join-Path $pnpmRoot 'node_modules\pnpm\bin\pnpm.mjs'
-if (($skip.Values -contains $false) -and -not (Test-Path -LiteralPath $pnpmCli -PathType Leaf)) {
-    New-Item -ItemType Directory -Path $pnpmRoot -Force | Out-Null
-    $env:npm_config_cache = Join-Path $InstallRoot 'cache\npm'
-    $pnpmProgress=Start-ImmichProgress -Key node -Detail "pnpm $pnpmVersion"
-    & $npm install --prefix $pnpmRoot --no-save --no-audit --no-fund "pnpm@$pnpmVersion"
-    if ($LASTEXITCODE -ne 0) { Update-ImmichProgress -State $pnpmProgress -Failed; throw "Could not install pinned pnpm $pnpmVersion." }
-    Update-ImmichProgress -State $pnpmProgress -Finished
-}
-if (($skip.Values -contains $false) -and -not (Test-Path -LiteralPath $pnpmCli -PathType Leaf)) { throw "Pinned pnpm package was not installed: $pnpmCli" }
 
 $oldSharpIgnoreGlobal = $env:SHARP_IGNORE_GLOBAL_LIBVIPS
 $oldNodePath = $env:NODE_PATH
 $oldPath = $env:PATH
 $env:SHARP_IGNORE_GLOBAL_LIBVIPS = 'true'
 $env:NODE_PATH = Join-Path $ReleaseRoot 'runtime'
-$env:PATH = "$nodeRoot;$oldPath"
+$env:PATH = $nodeRoot + [IO.Path]::PathSeparator + $oldPath
 $store = Join-Path $InstallRoot 'cache\pnpm-store'
 function Install-ProjectDependencies([string]$Project) {
     Push-Location -LiteralPath $Project
@@ -152,6 +143,15 @@ function Install-ProjectDependencies([string]$Project) {
     } finally { Pop-Location }
 }
 try {
+    if (($skip.Values -contains $false) -and -not (Test-Path -LiteralPath $pnpmCli -PathType Leaf)) {
+        New-Item -ItemType Directory -Path $pnpmRoot -Force | Out-Null
+        $env:npm_config_cache = Join-Path $InstallRoot 'cache\npm'
+        $pnpmProgress=Start-ImmichProgress -Key node -Detail "pnpm $pnpmVersion"
+        & $npm install --prefix $pnpmRoot --no-save --no-audit --no-fund "pnpm@$pnpmVersion"
+        if ($LASTEXITCODE -ne 0) { Update-ImmichProgress -State $pnpmProgress -Failed; throw "Could not install pinned pnpm $pnpmVersion." }
+        Update-ImmichProgress -State $pnpmProgress -Finished
+        if (-not (Test-Path -LiteralPath $pnpmCli -PathType Leaf)) { throw "Pinned pnpm package was not installed: $pnpmCli" }
+    }
     foreach ($projectName in @('server','cli')) {
         $project = Join-Path $ReleaseRoot $projectName
         foreach ($name in @('package.json','pnpm-lock.yaml','pnpm-workspace.yaml')) {

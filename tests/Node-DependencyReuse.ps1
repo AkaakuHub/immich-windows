@@ -8,6 +8,8 @@ function Write-Fixture([string]$Path,[string]$Text) { [void][IO.Directory]::Crea
 $base=Join-Path ([IO.Path]::GetTempPath()) ('node-reuse-'+[guid]::NewGuid().ToString('N'))
 $current=Join-Path $base 'current'
 $standaloneNode=$null
+$standaloneNpm=$null
+$originalNpmCache=$env:npm_config_cache
 try {
     $old=Join-Path $base 'releases/v3.2.2.1';$new=Join-Path $base 'releases/v3.2.2.2'
     $manifest=@{target='windows-x64-native';dependencies=@{node=@{version='24.15.0';asset='node.zip'};pnpm=@{version='11.22.0'}};nativeDependencyFiles=@{'dependencies/sharp/lib/custom.dll'=('a'*64);'dependencies/sharp/versions.json'=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('{}')))};nativeDependencyMetadata=@{'dependencies/sharp/versions.json'='e30='}}
@@ -70,8 +72,18 @@ try {
     }
     Write-Fixture (Join-Path $standalone 'server/.immich/plugin-sdk/index.js') 'same sdk'
     foreach ($name in @('node.exe','npm.cmd')) { Write-Fixture (Join-Path $standalone "runtime/node/$name") 'fixture executable' }
-    Write-Fixture (Join-Path $base 'tools/pnpm/11.22.0/node_modules/pnpm/bin/pnpm.mjs') 'existing manager'
     $standaloneNode=Join-Path $standalone 'runtime/node/node.exe'
+    $standaloneNpm=Join-Path $standalone 'runtime/node/npm.cmd'
+    if (-not $IsWindows) { [IO.File]::SetUnixFileMode($standaloneNode, [IO.UnixFileMode]'UserRead, UserExecute') }
+    $pnpmCli=Join-Path $base 'tools/pnpm/11.22.0/node_modules/pnpm/bin/pnpm.mjs'
+    $npmStub={
+        $node=(Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Path
+        if ($node -ine [IO.Path]::GetFullPath($standaloneNode)) { throw "npm lifecycle scripts would use the wrong Node executable: $node" }
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($pnpmCli))
+        [IO.File]::WriteAllText($pnpmCli, 'installed manager')
+        $global:LASTEXITCODE=0
+    }.GetNewClosure()
+    Set-Item "function:global:$standaloneNpm" $npmStub
     $managerCalls=[Collections.Generic.List[object]]::new()
     $managerStub={
         # PowerShell functions receive the native argument array as one value;
@@ -81,7 +93,9 @@ try {
         $global:LASTEXITCODE=0
     }.GetNewClosure()
     Set-Item "function:global:$standaloneNode" $managerStub
+    $originalPath=$env:PATH
     & (Join-Path $PSScriptRoot '../runtime/launchers/Install-NodeDependencies.ps1') -ReleaseRoot $standalone -InstallRoot $base
+    Check ($env:PATH -ceq $originalPath) 'Standalone preparation changed the caller PATH.'
     Check ($managerCalls.Count -eq 2) 'Standalone preparation did not use pnpm for both projects.'
     foreach ($arguments in $managerCalls) {
         Check ($arguments -contains '--prefer-offline') 'pnpm cache-first behavior was removed.'
@@ -161,8 +175,10 @@ try {
     Move-ImmichReusedDependencies $changedPlan $old $new
     Check ((Get-Content -Raw (Join-Path $new 'server/node_modules/@img/sharp-win32-x64/lib/custom.dll')) -ceq $payload) 'Missing DLL was not repaired during dependency transfer.'
     Move-ImmichReusedDependencies $changedPlan $old $new -Restore
-    Write-Host 'PASS Node dependencies: unchanged trees deferred; changed lock rejected; Sharp-only changes transferred; standalone uses existing pnpm store without reading current'
+    Write-Host 'PASS Node dependencies: unchanged trees deferred; changed lock rejected; Sharp-only changes transferred; standalone bootstraps pnpm with bundled Node and uses the existing store'
 } finally {
+    $env:npm_config_cache=$originalNpmCache
+    if ($standaloneNpm) { Remove-Item "function:global:$standaloneNpm" -ErrorAction SilentlyContinue }
     if ($standaloneNode) { Remove-Item "function:global:$standaloneNode" -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $current) { [IO.Directory]::Delete($current) }
     if (Test-Path -LiteralPath $base) { Remove-Item -LiteralPath $base -Recurse -Force }
