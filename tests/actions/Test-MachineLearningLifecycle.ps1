@@ -122,6 +122,7 @@ try {
         Write-Host "${scope}: idle cycle $cycle released worker $($oldWorker.Id), replacement $($worker.Id) is healthy; supervisor $($supervisor.Id) is unchanged."
     }
 
+    if ($scope -eq 'AllUsers') { Stop-Service -Name ImmichMachineLearning -NoWait }
     & $stop @launchArgs
     $stopped = $true
     foreach ($process in @($worker,$supervisor)) {
