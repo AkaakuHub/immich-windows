@@ -27,6 +27,7 @@ $url = "http://127.0.0.1:$port"
 $launchArgs = @{ InstallRoot=$InstallRoot; DataRoot=$DataRoot; EnvFile=$envFile }
 $start = Join-Path $current 'runtime\launchers\Start-Immich.ps1'
 $stop = Join-Path $current 'runtime\launchers\Stop-Immich.ps1'
+$wrapperLog = Join-Path $DataRoot 'logs\ImmichMachineLearning.wrapper.log'
 $pythonPaths = @(foreach ($root in @($current,$release)) {
     Get-ChildItem (Join-Path $root 'machine-learning\python-runtime') -Filter python.exe -File -Recurse |
         Where-Object { $_.FullName -notmatch '\\Scripts\\' } | Select-Object -ExpandProperty FullName
@@ -122,7 +123,10 @@ try {
         Write-Host "${scope}: idle cycle $cycle released worker $($oldWorker.Id), replacement $($worker.Id) is healthy; supervisor $($supervisor.Id) is unchanged."
     }
 
-    if ($scope -eq 'AllUsers') { Stop-Service -Name ImmichMachineLearning -NoWait }
+    if ($scope -eq 'AllUsers') {
+        $wrapperOffset = (Get-Item -LiteralPath $wrapperLog).Length
+        Stop-Service -Name ImmichMachineLearning -NoWait
+    }
     & $stop @launchArgs
     $stopped = $true
     foreach ($process in @($worker,$supervisor)) {
@@ -134,7 +138,18 @@ try {
     if ($remaining.Count) { throw 'Stop left an orphaned or respawned packaged ML Python process.' }
     if ($scope -eq 'CurrentUser') {
         if (Test-Path (Join-Path $DataRoot 'services\ImmichMachineLearning.pid')) { throw 'Stop left a stale ML PID file.' }
-    } elseif ((Get-Service ImmichMachineLearning).Status -ne 'Stopped') { throw 'Stop left the ML service running.' }
+    } else {
+        if ((Get-Service ImmichMachineLearning).Status -ne 'Stopped') { throw 'Stop left the ML service running.' }
+        $stream = [IO.File]::Open($wrapperLog, 'Open', 'Read', 'ReadWrite')
+        try {
+            $stream.Position = $wrapperOffset
+            $reader = [IO.StreamReader]::new($stream)
+            try { $shutdownLog = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        } finally { $stream.Dispose() }
+        if ($shutdownLog -match 'Failed to stop service|Win32Exception \(6\)' -or $shutdownLog -notmatch 'Finished ImmichMachineLearning') {
+            throw 'WinSW did not record a clean ML shutdown.'
+        }
+    }
     if (@(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue).Count) {
         throw "ML port $port is still held after the installed stop path."
     }
