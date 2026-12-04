@@ -118,7 +118,7 @@ $oldNodePath = $env:NODE_PATH
 $oldPath = $env:PATH
 $env:SHARP_IGNORE_GLOBAL_LIBVIPS = 'true'
 $env:NODE_PATH = Join-Path $ReleaseRoot 'runtime'
-$env:PATH = "$nodeRoot;$oldPath"
+$env:PATH = $nodeRoot + [IO.Path]::PathSeparator + $oldPath
 $store = Join-Path $InstallRoot 'cache\pnpm-store'
 function Install-ProjectDependencies([string]$Project) {
     Push-Location -LiteralPath $Project
