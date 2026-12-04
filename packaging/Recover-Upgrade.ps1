@@ -32,7 +32,8 @@ $DataRoot=$paths.DataRoot
 
 $stateFile=Join-Path $DataRoot 'state\upgrade-recovery.json'
 if(-not(Test-Path -LiteralPath $stateFile -PathType Leaf)){throw "Upgrade recovery state not found: $stateFile"}
-$state=Get-Content -Raw -LiteralPath $stateFile|ConvertFrom-Json -AsHashtable
+$stateText=Get-Content -Raw -LiteralPath $stateFile
+$state=$stateText|ConvertFrom-Json -AsHashtable
 if($state.status -eq 'qualified' -and -not $Force){
     throw 'The last upgrade is marked qualified. Recovery is destructive and requires -Force for a qualified release.'
 }
@@ -41,7 +42,8 @@ if($state.status -eq 'recovered' -and -not $Force){throw 'The recorded upgrade h
 $previousRelease=[string]$state.previousRelease
 $backup=[string]$state.databaseBackup
 if(-not(Test-Path -LiteralPath $previousRelease -PathType Container)){throw "Previous release is missing: $previousRelease"}
-$databaseUnchanged = $state.ContainsKey('databaseUnchanged') -and [bool]$state.databaseUnchanged
+$beforeActivation = $state.status -in @('preparation-failed','backup-failed') -and -not $backup -and -not $state['dependencyTransfers']
+$databaseUnchanged = $beforeActivation -or ($state.ContainsKey('databaseUnchanged') -and [bool]$state.databaseUnchanged)
 if(-not $databaseUnchanged -and -not(Test-Path -LiteralPath $backup -PathType Leaf)){throw "Paired pre-upgrade database backup is missing: $backup"}
 $previousManifest=Get-Content -Raw -LiteralPath (Join-Path $previousRelease 'manifest.json')|ConvertFrom-Json
 $envFile=Join-Path $DataRoot 'immich.env'
@@ -52,6 +54,7 @@ if (-not $PostgresService) { $PostgresService = if ($envs['POSTGRES_SERVICE']) {
 
 $description="restore database backup '$backup', restore PostgreSQL extension binaries from '$previousRelease', and switch current back to $($previousManifest.immichVersion)"
 if ($databaseUnchanged) { $description = "restore previous application and settings from '$previousRelease' without restoring the unchanged database schema" }
+if ($beforeActivation) { $description = "start the still-installed release '$previousRelease'" }
 if(-not $PSCmdlet.ShouldProcess('Immich native Windows installation',$description)){return}
 
 $lockKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes([IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($InstallRoot)).ToUpperInvariant())))
@@ -62,6 +65,11 @@ $startupLocked=$false
 try {
     try { $locked = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) { throw 'An update or recovery is already running.' }
+    if ((Get-Content -Raw -LiteralPath $stateFile) -cne $stateText) { throw 'Recovery state changed while acquiring the update lock.' }
+    if ($beforeActivation -and (Get-CurrentReleaseTarget -InstallRoot $InstallRoot) -ne $previousRelease) {
+        throw 'The previous release is no longer active; startup-only recovery is unsafe.'
+    }
+if (-not $beforeActivation) {
     $state.status='recovering'
     $state.controllerProcessId=$PID
     $state.controllerMutexName="Global\ImmichWindowsStartup-$lockKey-$([guid]::NewGuid().ToString('N'))"
@@ -128,12 +136,16 @@ if ($Scope -eq 'AllUsers') { Protect-ImmichDataRoot -Path $DataRoot }
 
 $state.status='recovery-starting'
 $state | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $stateFile -Encoding utf8
+}
 $startScript=Join-Path $InstallRoot 'current\runtime\launchers\Start-Immich.ps1'
 $startArguments=@{EnvFile=$envFile;InstallRoot=$InstallRoot;DataRoot=$DataRoot}
 # A paired legacy release predates the guard parameter; keep its rollback usable.
-if ((Get-Command $startScript).Parameters.ContainsKey('UpgradeInProgress')) { $startArguments.UpgradeInProgress=$true }
+if (-not $beforeActivation -and (Get-Command $startScript).Parameters.ContainsKey('UpgradeInProgress')) { $startArguments.UpgradeInProgress=$true }
+$global:LASTEXITCODE=0
 & $startScript @startArguments
+if ($LASTEXITCODE -ne 0) { throw "Immich startup failed with exit code $LASTEXITCODE." }
 & (Join-Path $InstallRoot 'current\tests\Smoke-Windows.ps1') -InstallRoot $InstallRoot -DataRoot $DataRoot -PostgresRoot $PostgresRoot
+if ($LASTEXITCODE -ne 0) { throw "Recovered installation verification failed with exit code $LASTEXITCODE." }
 
 $state.status='recovered'
 $state.recoveredAtUtc=[DateTime]::UtcNow.ToString('o')

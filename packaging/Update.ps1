@@ -189,12 +189,13 @@ try {
 } catch {
     $failure=$_
     $preparationFailed = $state.status -eq 'preparing'
+    $activationStarted = $state.status -in @('installing','candidate-installed','qualified')
     $state.status = if ($preparationFailed) { 'preparation-failed' } elseif ($state.status -eq 'stopping' -and -not $state.databaseBackup) { 'backup-failed' } else { 'failed' }
     $state.completedAtUtc=[DateTime]::UtcNow.ToString('o')
     $state.failure=$failure.Exception.ToString()
     Save-UpgradeState
     try {
-        if (-not $preparationFailed) {
+        if ($activationStarted) {
             $global:LASTEXITCODE=0
             & $stopScript -EnvFile $envFile -DataRoot $DataRoot -InstallRoot $InstallRoot
             if ($LASTEXITCODE -ne 0) { throw "Immich shutdown failed with exit code $LASTEXITCODE." }

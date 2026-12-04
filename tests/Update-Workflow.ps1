@@ -89,6 +89,18 @@ try {
   $trayEvents=@($counts | Where-Object {$_ -in @('tray-stop','cleanup','tray-start')}) -join ','
   $expectedTray=if ($state.status -ne 'qualified') { '' } elseif ($mode -eq 'tray-stop-fail') { 'tray-stop' } elseif ($mode -eq 'sharp-cleanup-fail') { 'tray-stop,tray-start' } else { 'tray-stop,cleanup,tray-start' }
   if ($trayEvents -ne $expectedTray) { throw "Tray lifecycle order was incorrect for ${mode}: $trayEvents" }
+  if ($mode -eq 'stop-exit') {
+   if (@($events | Where-Object { $_ -eq 'stop' }).Count -ne 1) { throw 'A failed pre-activation stop was sent again by rollback.' }
+   Copy-Item "$repo/packaging/Recover-Upgrade.ps1" "$pkg/installer/Recover-Upgrade.ps1"
+   New-Item -ItemType Directory "$old/tests" | Out-Null
+   Set-Content "$old/runtime/launchers/Start-Immich.ps1" 'param($EnvFile,$InstallRoot,$DataRoot); Assert-ImmichStartupAllowed -EnvFile $EnvFile -InstallRoot $InstallRoot; Add-Content $env:IMMICH_TEST_EVENTS recover-start; exit 0'
+   Set-Content "$old/tests/Smoke-Windows.ps1" 'param($InstallRoot,$DataRoot,$PostgresRoot); Add-Content $env:IMMICH_TEST_EVENTS recover-smoke; exit 0'
+   & "$pkg/installer/Recover-Upgrade.ps1" -Scope AllUsers -InstallRoot $root -DataRoot $data -Confirm:$false
+   $recovered=Get-Content -Raw "$data/state/upgrade-recovery.json"|ConvertFrom-Json
+   $recoveryEvents=@(Get-Content $env:IMMICH_TEST_EVENTS | Select-Object -Skip $events.Count)
+   if ($recovered.status -ne 'recovered' -or $recovered.databaseBackup -or [IO.Path]::GetFullPath((Get-Item "$root/current").Target) -ne [IO.Path]::GetFullPath($old) -or
+       ($recoveryEvents -join ',') -ne 'recover-start,recover-smoke') { throw 'Pre-activation recovery did not restart the unchanged installation.' }
+  }
   Write-Host "PASS update state machine: $mode"
  }
 } finally { Remove-Item -LiteralPath $base -Recurse -Force }

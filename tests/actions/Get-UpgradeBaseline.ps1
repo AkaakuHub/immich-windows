@@ -3,14 +3,14 @@
 param(
     [Parameter(Mandatory)][string]$CandidatePackageRoot,
     [Parameter(Mandatory)][string]$Destination,
-    [Parameter(Mandatory)][string]$DownloadCache
+    [Parameter(Mandatory)][string]$DownloadCache,
+    [switch]$BeforeUpstream
 )
-# Download once per qualification run; both scopes install the same immutable
-# released application payload. Never manufacture an older upstream manifest.
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot '../../runtime/Common.psm1') -Force
 $candidate=Get-Content -Raw (Join-Path $CandidatePackageRoot 'manifest.json') | ConvertFrom-Json
 $candidateVersion=Get-WindowsPackageVersion $candidate
+$limit=if ($BeforeUpstream) { [version]::new($candidateVersion.Major,$candidateVersion.Minor,$candidateVersion.Build,0) } else { $candidateVersion }
 $tagPattern='\Av(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z'
 $headers=@{'User-Agent'='immich-windows-qualification';Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'}
 if ($env:GH_TOKEN) { $headers.Authorization="Bearer $env:GH_TOKEN" }
@@ -24,7 +24,7 @@ do {
     foreach ($release in $releases) {
         if ($release.draft -or $release.prerelease -or [string]$release.tag_name -cnotmatch $tagPattern) { continue }
         $version=[version]$release.tag_name.Substring(1)
-        if ($version -lt $candidateVersion) { $eligible+=,[pscustomobject]@{Version=$version;Release=$release} }
+        if ($version -lt $limit) { $eligible+=,[pscustomobject]@{Version=$version;Release=$release} }
     }
     $page++
 } while ($releases.Count -eq 100)

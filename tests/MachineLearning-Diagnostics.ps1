@@ -28,6 +28,7 @@ try {
         '::error::untrusted child workflow command'
     )
     Set-Content (Join-Path $logs 'ImmichMachineLearning-new.stdout.log') (@('Beginning stdout marker') + (1..100 | ForEach-Object { "line $_" }))
+    Set-Content (Join-Path $logs 'ImmichMachineLearning.wrapper.log') "Failed to stop service. Win32Exception (6): $secret"
     $output = Join-Path $root 'diagnostics.txt'
     & (Join-Path $PSScriptRoot 'actions/Write-MachineLearningDiagnostics.ps1') -InstallRoot $root -DataRoot $root -OutputPath $output 6>$null
     $actual = Get-Content -Raw $output
@@ -35,6 +36,7 @@ try {
         Check (-not $actual.Contains($forbidden)) "ML diagnostics exposed or selected forbidden content: $forbidden"
     }
     Check ($actual.Contains('WinError 10048') -and $actual.Contains('Traceback') -and $actual.Contains('line 100')) 'Diagnostic evidence was lost.'
+    Check ($actual.Contains('Win32Exception (6)')) 'WinSW shutdown failure was omitted.'
     Check ($actual.Contains('[REDACTED]')) 'No redaction marker was emitted.'
     # Empty/missing installations should still produce useful best-effort output.
     & (Join-Path $PSScriptRoot 'actions/Write-MachineLearningDiagnostics.ps1') -InstallRoot $root -DataRoot (Join-Path $root missing) -OutputPath $output 6>$null

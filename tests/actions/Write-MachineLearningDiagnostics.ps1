@@ -40,9 +40,8 @@ $lines.Add("ML diagnostic snapshot: $([DateTime]::UtcNow.ToString('o'))")
 $lines.Add("Install root: $InstallRoot")
 $lines.Add("Data root: $DataRoot")
 $logRoot = Join-Path $DataRoot 'logs'
-foreach ($stream in @('stdout','stderr')) {
-    # CurrentUser uses per-launch names; WinSW uses ImmichMachineLearning.out/err.log.
-    $serviceStream = if ($stream -eq 'stdout') { 'out' } else { 'err' }
+foreach ($stream in @('stdout','stderr','wrapper')) {
+    $serviceStream = switch ($stream) { 'stdout' { 'out' } 'stderr' { 'err' } 'wrapper' { 'wrapper' } }
     $file = Get-ChildItem -LiteralPath $logRoot -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like "ImmichMachineLearning-*.$stream.log" -or $_.Name -eq "ImmichMachineLearning.$serviceStream.log" } |
         Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1

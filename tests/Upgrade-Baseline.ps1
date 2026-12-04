@@ -22,7 +22,7 @@ function Invoke-WebRequest {
     $global:ImmichBaselineFixture.DownloadCount++
 }
 try {
-    foreach ($mode in @('success','single-release','pagination','pagination-empty-tail','cached-native','no-older','empty-releases','bad-digest','bad-size','bad-content','wrong-url','duplicate-asset','mismatched-version','bad-source-commit','wrong-native-pin','cached-native-corrupt','existing-destination')) {
+    foreach ($mode in @('success','before-upstream','single-release','pagination','pagination-empty-tail','cached-native','no-older','empty-releases','bad-digest','bad-size','bad-content','wrong-url','duplicate-asset','mismatched-version','bad-source-commit','wrong-native-pin','cached-native-corrupt','existing-destination')) {
         $case=Join-Path $root $mode
         $source=Join-Path $case 'source'
         $destination=Join-Path $case 'destination'
@@ -32,6 +32,9 @@ try {
         $package=Join-Path $source $folder
         New-Item -ItemType Directory -Path "$package/installer",$candidate,$cache -Force | Out-Null
         Set-Content (Join-Path $candidate 'manifest.json') '{"schemaVersion":2,"immichVersion":"v3.2.4","windowsRevision":0,"packageVersion":"v3.2.4.0"}'
+        if ($mode -eq 'before-upstream') {
+            Set-Content (Join-Path $candidate 'manifest.json') '{"schemaVersion":2,"immichVersion":"v3.2.4","windowsRevision":1,"packageVersion":"v3.2.4.1"}'
+        }
         $nativeName='immich-windows-v3.2.2.8-native-dependencies.zip'
         $native=Join-Path $source $nativeName
         Set-Content -LiteralPath $native 'native archive fixture bytes'
@@ -86,9 +89,9 @@ try {
         }
         if ($mode -eq 'existing-destination') { New-Item -ItemType Directory $destination | Out-Null }
         $global:ImmichBaselineFixture=@{Pages=$pages;Downloads=$downloads;Queries=0;DownloadCount=0};$caught=$null;$result=$null
-        try { $result=& (Join-Path $repo 'tests/actions/Get-UpgradeBaseline.ps1') -CandidatePackageRoot $candidate -Destination $destination -DownloadCache $cache }
+        try { $result=& (Join-Path $repo 'tests/actions/Get-UpgradeBaseline.ps1') -CandidatePackageRoot $candidate -Destination $destination -DownloadCache $cache -BeforeUpstream:($mode -eq 'before-upstream') }
         catch { $caught=$_ }
-        if ($mode -in @('success','single-release','pagination','pagination-empty-tail','cached-native')) {
+        if ($mode -in @('success','before-upstream','single-release','pagination','pagination-empty-tail','cached-native')) {
             if ($caught) { throw $caught }
             if ($result.Version -cne 'v3.2.2.8' -or -not (Test-Path -LiteralPath (Join-Path $result.PackageRoot 'manifest.json'))) { throw 'Baseline selection/extraction failed.' }
             if ($global:ImmichBaselineFixture.DownloadCount -ne $(if ($mode -eq 'cached-native') {1} else {2})) { throw 'Unexpected repeated baseline acquisition.' }

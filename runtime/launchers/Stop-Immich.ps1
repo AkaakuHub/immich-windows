@@ -40,10 +40,28 @@ if ($env:IMMICH_WINDOWS_INSTALL_SCOPE -eq 'CurrentUser') {
     $names=@('ImmichServer','ImmichMachineLearning')
     if ($shouldStopValkey) { $names += 'ImmichValkey' }
     foreach ($name in $names) {
-        $service=Get-Service $name -ErrorAction SilentlyContinue
-        if ($service -and $service.Status -ne 'Stopped') {
-            Stop-Service $name -Force
-            $service.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(60))
+        $service=Get-Service -Name $name -ErrorAction SilentlyContinue
+        if (-not $service) { continue }
+        $timer=[Diagnostics.Stopwatch]::StartNew()
+        $attempts=0
+        $lastRequest=[TimeSpan]::Zero
+        while ($true) {
+            $service.Refresh()
+            if ($service.Status -eq 'Stopped') { break }
+            if ($timer.Elapsed.TotalSeconds -ge 90) {
+                throw "Service '$name' did not stop within 90 seconds (state: $($service.Status))."
+            }
+            if ($service.Status -in @('Running','Paused') -and $service.CanStop -and
+                ($attempts -eq 0 -or ($attempts -eq 1 -and ($timer.Elapsed - $lastRequest).TotalSeconds -ge 2))) {
+                $attempts++
+                $lastRequest=$timer.Elapsed
+                try { Stop-Service -InputObject $service -NoWait }
+                catch {
+                    $service.Refresh()
+                    if ($service.Status -notin @('Stopped','StopPending')) { throw }
+                }
+            }
+            Start-Sleep -Milliseconds 250
         }
     }
 } else {
