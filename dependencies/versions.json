@@ -24,16 +24,16 @@
     "source": "https://github.com/supervc-stack/VectorChord/releases/tag/1.1.1"
   },
   "valkey": {
-    "version": "9.1.4",
+    "version": "9.2.2",
     "repository": "https://github.com/valkey-windows/valkey-windows",
-    "asset": "Valkey-9.1.4-Windows-x64-msys2-with-Service.zip",
-    "source": "https://github.com/valkey-windows/valkey-windows/releases/tag/9.1.4"
+    "asset": "Valkey-9.2.2-Windows-x64-msys2-with-Service.zip",
+    "source": "https://github.com/valkey-windows/valkey-windows/releases/tag/9.2.2"
   },
   "python": {
     "version": "3.13.18",
     "distribution": "uv-managed CPython / python-build-standalone",
     "architecture": "x86_64-pc-windows-msvc",
-    "source": "https://github.com/astral-sh/uv/blob/093e301bd35d6fa65f4d3498389c8b13478cdd72/crates/uv-python-managed/download-metadata.json"
+    "source": "https://github.com/astral-sh/uv/blob/d5cdcc6f2ac75ce6eeb897bfa179389fd42a7dbe/crates/uv-python-managed/download-metadata.json"
   },
   "onnxruntimeDirectml": {
     "version": "1.24.4",
@@ -46,8 +46,8 @@
     "asset": "node-v24.22.1-win-x64.zip"
   },
   "uv": {
-    "version": "0.13.12",
-    "source": "https://github.com/astral-sh/uv/releases/tag/0.13.12",
+    "version": "0.13.17",
+    "source": "https://github.com/astral-sh/uv/releases/tag/0.13.17",
     "asset": "uv-x86_64-pc-windows-msvc.zip"
   },
   "ffmpeg": {
@@ -59,30 +59,30 @@
     "sha256": "113adeb702683c38be40a65d859f8ef7ffb07bae9df16dfb6c3df5ac3d95ef3c"
   },
   "winsw": {
-    "version": "2.14.2",
+    "version": "2.15.0",
     "repository": "https://github.com/winsw/winsw",
     "asset": "WinSW-x64.exe",
-    "source": "https://github.com/winsw/winsw/releases/tag/v2.14.2"
+    "source": "https://github.com/winsw/winsw/releases/tag/v2.15.0"
   },
   "pnpm": {
     "version": "12.15.0",
-    "source": "https://github.com/immich-app/immich/blob/b6b4b80df113656bfa4872cab31c7319e89438a9/mise.toml"
+    "source": "https://github.com/immich-app/immich/blob/3cda48cf1587ab1d7bece6a52418bc78b4f98789/mise.toml"
   },
   "extismJs": {
     "version": "1.7.0",
     "repository": "https://github.com/extism/js-pdk",
-    "source": "https://github.com/immich-app/immich/blob/b6b4b80df113656bfa4872cab31c7319e89438a9/mise.toml",
+    "source": "https://github.com/immich-app/immich/blob/3cda48cf1587ab1d7bece6a52418bc78b4f98789/mise.toml",
     "asset": "extism-js-x86_64-windows-v1.7.0.gz"
   },
   "binaryen": {
     "version": "124",
     "repository": "https://github.com/WebAssembly/binaryen",
-    "source": "https://github.com/immich-app/immich/blob/b6b4b80df113656bfa4872cab31c7319e89438a9/mise.toml",
+    "source": "https://github.com/immich-app/immich/blob/3cda48cf1587ab1d7bece6a52418bc78b4f98789/mise.toml",
     "asset": "binaryen-version_124-x86_64-windows.tar.gz"
   },
   "sharp": {
     "version": "0.35.3",
-    "source": "https://github.com/immich-app/immich/blob/b6b4b80df113656bfa4872cab31c7319e89438a9/server/package.json"
+    "source": "https://github.com/immich-app/immich/blob/3cda48cf1587ab1d7bece6a52418bc78b4f98789/server/package.json"
   },
   "sharpLibvips": {
     "version": "8.18.7",
@@ -108,7 +108,7 @@
   },
   "upstreamRuntime": {
     "schemaVersion": 1,
-    "immichCommit": "b6b4b80df113656bfa4872cab31c7319e89438a9",
+    "immichCommit": "3cda48cf1587ab1d7bece6a52418bc78b4f98789",
     "baseImages": {
       "repository": "immich-app/base-images",
       "tag": "202610291416",
@@ -132,10 +132,10 @@
     },
     "sourceSha256": {
       "mise.toml": "522f6066b673a6213cce1335a2b983b09d9c6b16529e5bb3d8471529cc389d18",
-      "server/package.json": "3f706ad1f6ab03511cc1570dddec871690eb1edb8a5ad136acc09f9a054d090b",
+      "server/package.json": "1025dbbbc8235d240049127d6a27a263e1db212e45b74d3fe87874fb4d3e18ee",
       "server/Dockerfile": "e5f561e42faac2d18203f83e1e040da54640b9ae61ca9af933871ab5fb258f81",
-      "machine-learning/pyproject.toml": "6272dcdb8810bb3a725fca4c6dac923d5fbaf3c29dc60e8faa5cbdcd050b61c7",
-      "machine-learning/uv.lock": "b49a42ec9b5fd194196921f25cd6b82576482481772f6f04f0dd3eddab580ed4"
+      "machine-learning/pyproject.toml": "342919feda393df477fcf89c6a4bcecadac4ed7cff7ea4bbc0b8f2ace4f6d6f9",
+      "machine-learning/uv.lock": "9a456806c59ffc3189f0f6fbc8ccb119a733a37a65b1d825137787c0eaa62e97"
     },
     "mediaSources": {
       "libvips": {
